@@ -1,0 +1,1361 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>X — Tattoo Art Studio</title>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,600;1,300;1,400&family=Montserrat:wght@200;300;400;500&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --gold:#c9a84c;--gold-light:#f0d980;--gold-dim:#7a6330;
+  --black:#050505;--dark:#0e0e0e;--darker:#080808;
+  --text:#f0e8d8;--text-muted:#6a6050;--border:rgba(201,168,76,0.15);
+  --glow:rgba(201,168,76,0.4);--glow2:rgba(201,168,76,0.15);
+}
+html{scroll-behavior:smooth}
+body{
+  background:var(--black);color:var(--text);
+  font-family:'Montserrat',sans-serif;font-weight:300;
+  overflow-x:hidden;cursor:none;
+}
+
+/* CUSTOM CURSOR */
+#cursor{
+  position:fixed;width:12px;height:12px;
+  border-radius:50%;background:var(--gold);
+  pointer-events:none;z-index:99999;
+  transform:translate(-50%,-50%);
+  transition:transform 0.1s,width 0.3s,height 0.3s,background 0.3s;
+  mix-blend-mode:difference;
+  box-shadow:0 0 20px var(--gold),0 0 40px var(--glow);
+}
+#cursor-ring{
+  position:fixed;width:40px;height:40px;
+  border-radius:50%;border:1px solid rgba(201,168,76,0.5);
+  pointer-events:none;z-index:99998;
+  transform:translate(-50%,-50%);
+  transition:transform 0.15s ease-out,width 0.3s,height 0.3s,border-color 0.3s;
+}
+body:hover #cursor{opacity:1}
+
+/* 3D CANVAS */
+#bg-canvas{
+  position:fixed;top:0;left:0;width:100%;height:100%;
+  z-index:0;pointer-events:none;
+}
+#interactive-canvas{
+  position:fixed;top:0;left:0;width:100%;height:100%;
+  z-index:1;
+}
+
+/* SCROLLBAR */
+::-webkit-scrollbar{width:3px}
+::-webkit-scrollbar-track{background:var(--black)}
+::-webkit-scrollbar-thumb{background:var(--gold-dim);border-radius:2px}
+
+/* CONTENT LAYER */
+.page-content{position:relative;z-index:10}
+
+/* NAV */
+nav{
+  position:fixed;top:0;left:0;right:0;z-index:1000;
+  display:flex;align-items:center;justify-content:space-between;
+  padding:1.4rem 3.5rem;
+  transition:all 0.5s;
+}
+nav.scrolled{
+  background:rgba(5,5,5,0.9);
+  backdrop-filter:blur(20px);
+  border-bottom:1px solid var(--border);
+  box-shadow:0 0 40px rgba(201,168,76,0.05);
+}
+.nav-logo{
+  font-family:'Cormorant Garamond',serif;
+  font-size:2.5rem;font-weight:300;
+  letter-spacing:0.2em;color:var(--gold);
+  text-decoration:none;
+  text-shadow:0 0 30px var(--glow),0 0 60px rgba(201,168,76,0.2);
+  transition:text-shadow 0.3s;
+}
+.nav-logo:hover{text-shadow:0 0 50px var(--gold),0 0 100px var(--glow)}
+.nav-links{display:flex;gap:3rem;list-style:none}
+.nav-links a{
+  color:var(--text-muted);text-decoration:none;
+  font-size:0.65rem;letter-spacing:0.3em;text-transform:uppercase;
+  transition:all 0.3s;position:relative;
+}
+.nav-links a::after{
+  content:'';position:absolute;bottom:-4px;left:0;right:0;height:1px;
+  background:var(--gold);transform:scaleX(0);
+  transition:transform 0.3s;box-shadow:0 0 8px var(--gold);
+}
+.nav-links a:hover{color:var(--gold);text-shadow:0 0 20px var(--glow)}
+.nav-links a:hover::after{transform:scaleX(1)}
+.nav-cta{
+  background:transparent;border:1px solid var(--gold-dim);
+  color:var(--gold);padding:0.6rem 1.8rem;
+  font-family:'Montserrat',sans-serif;font-size:0.62rem;
+  letter-spacing:0.25em;text-transform:uppercase;
+  cursor:none;transition:all 0.4s;text-decoration:none;
+  box-shadow:0 0 15px rgba(201,168,76,0.1);
+}
+.nav-cta:hover{
+  background:var(--gold);color:var(--black);
+  box-shadow:0 0 30px var(--glow),0 0 60px rgba(201,168,76,0.2);
+  transform:translateY(-2px);
+}
+.hamburger{display:none;flex-direction:column;gap:5px;cursor:none}
+.hamburger span{width:24px;height:1px;background:var(--gold);transition:all 0.3s;display:block}
+
+/* HERO */
+.hero{
+  min-height:100vh;display:flex;flex-direction:column;
+  align-items:center;justify-content:center;
+  text-align:center;padding:8rem 2rem 4rem;
+  position:relative;
+}
+.hero-eyebrow{
+  font-size:0.62rem;letter-spacing:0.5em;text-transform:uppercase;
+  color:var(--gold);margin-bottom:1.5rem;
+  text-shadow:0 0 20px var(--glow);
+  opacity:0;animation:fadeUp 1s 0.5s ease forwards;
+}
+.hero-title{
+  font-family:'Cormorant Garamond',serif;
+  font-size:clamp(6rem,20vw,16rem);
+  font-weight:300;line-height:0.85;letter-spacing:-0.02em;
+  color:transparent;
+  background:linear-gradient(135deg,#e8c97a 0%,#c9a84c 40%,#f5e090 70%,#a07830 100%);
+  -webkit-background-clip:text;background-clip:text;
+  filter:drop-shadow(0 0 40px rgba(201,168,76,0.6)) drop-shadow(0 0 80px rgba(201,168,76,0.3));
+  opacity:0;animation:fadeUp 1.2s 0.7s ease forwards;
+}
+.hero-sub{
+  font-size:0.72rem;letter-spacing:0.4em;text-transform:uppercase;
+  color:var(--text-muted);margin-top:1.5rem;
+  opacity:0;animation:fadeUp 1s 1s ease forwards;
+}
+.hero-desc{
+  max-width:500px;font-size:0.88rem;line-height:2;
+  color:rgba(240,232,216,0.5);margin:2rem auto 0;
+  opacity:0;animation:fadeUp 1s 1.2s ease forwards;
+}
+.hero-buttons{
+  display:flex;gap:1.5rem;flex-wrap:wrap;justify-content:center;
+  margin-top:3.5rem;
+  opacity:0;animation:fadeUp 1s 1.4s ease forwards;
+}
+.btn-primary{
+  background:linear-gradient(135deg,#c9a84c,#e8c97a);
+  color:var(--black);border:none;padding:1.1rem 3rem;
+  font-family:'Montserrat',sans-serif;font-size:0.68rem;
+  letter-spacing:0.3em;text-transform:uppercase;cursor:none;
+  text-decoration:none;transition:all 0.4s;display:inline-block;
+  box-shadow:0 0 30px rgba(201,168,76,0.4),0 0 60px rgba(201,168,76,0.15);
+  position:relative;overflow:hidden;
+}
+.btn-primary::before{
+  content:'';position:absolute;inset:0;
+  background:linear-gradient(135deg,#e8c97a,#fff8e0);
+  opacity:0;transition:opacity 0.3s;
+}
+.btn-primary:hover::before{opacity:1}
+.btn-primary:hover{
+  transform:translateY(-3px);
+  box-shadow:0 0 50px rgba(201,168,76,0.6),0 0 100px rgba(201,168,76,0.3);
+}
+.btn-secondary{
+  background:transparent;color:var(--text);
+  border:1px solid rgba(201,168,76,0.3);padding:1.1rem 3rem;
+  font-family:'Montserrat',sans-serif;font-size:0.68rem;
+  letter-spacing:0.3em;text-transform:uppercase;cursor:none;
+  text-decoration:none;transition:all 0.4s;display:inline-block;
+  backdrop-filter:blur(10px);
+}
+.btn-secondary:hover{
+  border-color:var(--gold);color:var(--gold);
+  box-shadow:0 0 25px rgba(201,168,76,0.2),inset 0 0 25px rgba(201,168,76,0.05);
+  transform:translateY(-3px);
+}
+.scroll-indicator{
+  position:absolute;bottom:2.5rem;left:50%;transform:translateX(-50%);
+  display:flex;flex-direction:column;align-items:center;gap:0.6rem;
+  opacity:0;animation:fadeIn 1s 2s forwards;
+}
+.scroll-indicator span{font-size:0.55rem;letter-spacing:0.4em;color:var(--text-muted);text-transform:uppercase}
+.scroll-line{
+  width:1px;height:50px;
+  background:linear-gradient(to bottom,var(--gold),transparent);
+  box-shadow:0 0 8px var(--gold);
+  animation:scrollPulse 2.5s infinite;
+}
+@keyframes scrollPulse{0%,100%{opacity:0.2;transform:scaleY(0.5);transform-origin:top}50%{opacity:1;transform:scaleY(1)}}
+@keyframes fadeUp{from{opacity:0;transform:translateY(30px)}to{opacity:1;transform:translateY(0)}}
+@keyframes fadeIn{from{opacity:0}to{opacity:1}}
+
+/* SECTIONS */
+section{padding:7rem 2rem;position:relative}
+.container{max-width:1300px;margin:0 auto}
+
+/* GLOWING SECTION DIVIDER */
+.section-glow-divider{
+  height:1px;
+  background:linear-gradient(to right,transparent,var(--gold),transparent);
+  box-shadow:0 0 20px var(--glow),0 0 40px rgba(201,168,76,0.1);
+  margin:0;
+}
+
+/* SECTION HEADER */
+.section-header{text-align:center;margin-bottom:5rem}
+.section-tag{
+  font-size:0.58rem;letter-spacing:0.5em;text-transform:uppercase;
+  color:var(--gold);margin-bottom:1rem;display:block;
+  text-shadow:0 0 20px var(--glow);
+}
+.section-title{
+  font-family:'Cormorant Garamond',serif;
+  font-size:clamp(2.5rem,5vw,4rem);font-weight:300;
+  color:var(--text);line-height:1.1;
+}
+.section-title em{
+  font-style:italic;color:transparent;
+  background:linear-gradient(135deg,#c9a84c,#f0d980);
+  -webkit-background-clip:text;background-clip:text;
+  filter:drop-shadow(0 0 20px rgba(201,168,76,0.5));
+}
+
+/* GALLERY */
+#gallery{background:rgba(8,8,8,0.8);backdrop-filter:blur(20px)}
+.gallery-controls{
+  display:flex;justify-content:center;gap:1rem;
+  flex-wrap:wrap;margin-bottom:3.5rem;
+}
+.filter-btn{
+  background:transparent;border:1px solid var(--border);
+  color:var(--text-muted);padding:0.55rem 1.6rem;
+  font-family:'Montserrat',sans-serif;font-size:0.62rem;
+  letter-spacing:0.25em;text-transform:uppercase;cursor:none;
+  transition:all 0.3s;
+}
+.filter-btn.active,.filter-btn:hover{
+  border-color:var(--gold);color:var(--gold);
+  background:rgba(201,168,76,0.05);
+  box-shadow:0 0 20px rgba(201,168,76,0.15),inset 0 0 20px rgba(201,168,76,0.03);
+}
+.gallery-grid{
+  display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));
+  gap:2px;
+}
+.gallery-item{
+  position:relative;overflow:hidden;aspect-ratio:3/4;
+  cursor:none;background:var(--dark);
+  transform-style:preserve-3d;transition:transform 0.1s;
+}
+.gallery-item img{
+  width:100%;height:100%;object-fit:cover;
+  transition:transform 0.7s ease,filter 0.5s;
+  filter:brightness(0.85) saturate(0.9);
+  display:block;
+}
+.gallery-item:hover img{transform:scale(1.08);filter:brightness(1) saturate(1.1)}
+.gallery-overlay{
+  position:absolute;inset:0;
+  background:linear-gradient(to top,rgba(5,5,5,0.95) 0%,rgba(5,5,5,0.3) 50%,transparent 100%);
+  opacity:0;transition:opacity 0.4s;
+  display:flex;flex-direction:column;justify-content:flex-end;padding:1.8rem;
+}
+.gallery-item:hover .gallery-overlay{opacity:1}
+.gallery-overlay h3{
+  font-family:'Cormorant Garamond',serif;font-size:1.4rem;font-weight:400;
+  color:var(--text);margin-bottom:0.3rem;
+  text-shadow:0 0 20px rgba(0,0,0,0.8);
+}
+.gallery-overlay span{
+  font-size:0.58rem;letter-spacing:0.25em;text-transform:uppercase;
+  color:var(--gold);text-shadow:0 0 10px var(--glow);
+}
+.gallery-item::after{
+  content:'';position:absolute;inset:0;
+  box-shadow:inset 0 0 0 0 rgba(201,168,76,0.2);
+  transition:box-shadow 0.4s;pointer-events:none;
+}
+.gallery-item:hover::after{box-shadow:inset 0 0 40px rgba(201,168,76,0.1)}
+.gallery-placeholder{
+  aspect-ratio:3/4;
+  border:1px dashed rgba(201,168,76,0.2);
+  display:flex;flex-direction:column;align-items:center;
+  justify-content:center;gap:1.2rem;cursor:none;
+  transition:all 0.4s;background:rgba(201,168,76,0.01);
+}
+.gallery-placeholder:hover{
+  border-color:var(--gold);
+  background:rgba(201,168,76,0.03);
+  box-shadow:0 0 30px rgba(201,168,76,0.1),inset 0 0 30px rgba(201,168,76,0.03);
+}
+.gallery-placeholder svg{color:var(--gold-dim);filter:drop-shadow(0 0 10px var(--gold-dim))}
+.gallery-placeholder p{
+  font-size:0.62rem;letter-spacing:0.3em;text-transform:uppercase;
+  color:var(--text-muted);
+}
+
+/* UPLOAD */
+#upload{background:rgba(5,5,5,0.9)}
+.upload-box{
+  border:1px solid var(--border);padding:5rem 3.5rem;
+  text-align:center;max-width:720px;margin:0 auto;
+  position:relative;background:rgba(14,14,14,0.6);
+  backdrop-filter:blur(30px);
+  box-shadow:0 0 60px rgba(201,168,76,0.05),0 0 120px rgba(201,168,76,0.02);
+  transition:box-shadow 0.4s,border-color 0.4s;
+}
+.upload-box:hover{
+  border-color:rgba(201,168,76,0.3);
+  box-shadow:0 0 80px rgba(201,168,76,0.1),0 0 160px rgba(201,168,76,0.05);
+}
+/* corner accents */
+.upload-box::before{content:'';position:absolute;top:-1px;left:-1px;width:30px;height:30px;border-top:1px solid var(--gold);border-left:1px solid var(--gold);box-shadow:-5px -5px 15px rgba(201,168,76,0.2)}
+.upload-box::after{content:'';position:absolute;bottom:-1px;right:-1px;width:30px;height:30px;border-bottom:1px solid var(--gold);border-right:1px solid var(--gold);box-shadow:5px 5px 15px rgba(201,168,76,0.2)}
+.upload-icon{
+  width:72px;height:72px;
+  border:1px solid rgba(201,168,76,0.3);
+  border-radius:50%;display:flex;align-items:center;justify-content:center;
+  margin:0 auto 2rem;color:var(--gold);
+  box-shadow:0 0 30px rgba(201,168,76,0.15),inset 0 0 30px rgba(201,168,76,0.05);
+  animation:iconPulse 3s infinite;
+}
+@keyframes iconPulse{0%,100%{box-shadow:0 0 30px rgba(201,168,76,0.15),inset 0 0 30px rgba(201,168,76,0.05)}50%{box-shadow:0 0 50px rgba(201,168,76,0.3),inset 0 0 50px rgba(201,168,76,0.1)}}
+.upload-title{
+  font-family:'Cormorant Garamond',serif;font-size:2rem;font-weight:300;
+  margin-bottom:0.8rem;color:var(--text);
+}
+.upload-sub{font-size:0.76rem;color:var(--text-muted);margin-bottom:2.5rem;line-height:1.9}
+#file-input{display:none}
+.upload-btn{
+  background:transparent;border:1px solid var(--gold-dim);
+  color:var(--gold);padding:0.95rem 2.8rem;
+  font-family:'Montserrat',sans-serif;font-size:0.68rem;
+  letter-spacing:0.25em;text-transform:uppercase;cursor:none;
+  transition:all 0.4s;
+  box-shadow:0 0 15px rgba(201,168,76,0.1);
+}
+.upload-btn:hover{
+  background:var(--gold);color:var(--black);
+  box-shadow:0 0 40px rgba(201,168,76,0.4),0 0 80px rgba(201,168,76,0.15);
+}
+.upload-meta{display:flex;gap:1rem;flex-wrap:wrap;margin-top:1.8rem}
+.upload-meta input,.upload-meta select{
+  background:rgba(255,255,255,0.02);
+  border:1px solid var(--border);
+  color:var(--text);padding:0.85rem 1.3rem;
+  font-family:'Montserrat',sans-serif;font-size:0.74rem;
+  outline:none;flex:1;min-width:150px;
+  transition:border-color 0.3s,box-shadow 0.3s;
+}
+.upload-meta input::placeholder{color:var(--text-muted)}
+.upload-meta input:focus,.upload-meta select:focus{
+  border-color:var(--gold-dim);
+  box-shadow:0 0 20px rgba(201,168,76,0.1);
+}
+.upload-meta select option{background:var(--dark)}
+.upload-submit{
+  margin-top:1.5rem;background:linear-gradient(135deg,#c9a84c,#e8c97a);
+  color:var(--black);border:none;padding:1rem 3rem;
+  font-family:'Montserrat',sans-serif;font-size:0.7rem;
+  letter-spacing:0.25em;text-transform:uppercase;cursor:none;
+  transition:all 0.4s;width:100%;
+  box-shadow:0 0 30px rgba(201,168,76,0.3);
+}
+.upload-submit:hover{
+  background:linear-gradient(135deg,#e8c97a,#fff0a0);
+  box-shadow:0 0 50px rgba(201,168,76,0.5),0 0 100px rgba(201,168,76,0.2);
+  transform:translateY(-2px);
+}
+.upload-preview-area{margin-top:2rem;display:none}
+.upload-preview-area img{max-height:220px;max-width:100%;border:1px solid var(--border);object-fit:contain}
+
+/* ABOUT */
+#about{background:rgba(8,8,8,0.85);backdrop-filter:blur(10px)}
+.about-inner{display:grid;grid-template-columns:1fr 1fr;gap:6rem;align-items:center}
+.about-visual{position:relative}
+.about-img-wrap{
+  aspect-ratio:3/4;background:var(--dark);overflow:hidden;
+  position:relative;
+  box-shadow:0 0 60px rgba(201,168,76,0.1),0 20px 80px rgba(0,0,0,0.5);
+  border:1px solid rgba(201,168,76,0.1);
+}
+.about-img-wrap img{width:100%;height:100%;object-fit:cover;filter:brightness(0.8)}
+.about-img-wrap::after{
+  content:'';position:absolute;inset:0;
+  background:linear-gradient(135deg,rgba(201,168,76,0.06),transparent);
+}
+.about-accent{
+  position:absolute;bottom:-2.5rem;right:-2.5rem;
+  width:65%;height:65%;
+  border:1px solid rgba(201,168,76,0.15);z-index:-1;
+  box-shadow:0 0 40px rgba(201,168,76,0.05);
+}
+.about-years{
+  position:absolute;top:2.5rem;left:-2.5rem;
+  background:linear-gradient(135deg,#c9a84c,#e8c97a);
+  color:var(--black);padding:1.5rem 2rem;
+  box-shadow:0 0 40px rgba(201,168,76,0.4),0 0 80px rgba(201,168,76,0.2);
+}
+.about-years strong{
+  display:block;font-family:'Cormorant Garamond',serif;
+  font-size:2.8rem;font-weight:300;line-height:1;
+}
+.about-years span{font-size:0.55rem;letter-spacing:0.15em;text-transform:uppercase}
+.about-text .section-tag{text-align:left}
+.about-text h2{
+  font-family:'Cormorant Garamond',serif;
+  font-size:clamp(2.2rem,4vw,3.2rem);font-weight:300;
+  line-height:1.2;margin-bottom:1.8rem;color:var(--text);
+}
+.about-text h2 em{
+  font-style:italic;color:transparent;
+  background:linear-gradient(135deg,#c9a84c,#f0d980);
+  -webkit-background-clip:text;background-clip:text;
+  filter:drop-shadow(0 0 15px rgba(201,168,76,0.4));
+}
+.about-text p{color:rgba(240,232,216,0.55);font-size:0.84rem;line-height:2.1;margin-bottom:1.2rem}
+.about-stats{
+  display:flex;gap:3rem;margin-top:3rem;
+  padding-top:2rem;border-top:1px solid var(--border);
+}
+.stat strong{
+  display:block;font-family:'Cormorant Garamond',serif;
+  font-size:2.5rem;font-weight:300;
+  color:transparent;
+  background:linear-gradient(135deg,#c9a84c,#f0d980);
+  -webkit-background-clip:text;background-clip:text;
+  filter:drop-shadow(0 0 15px rgba(201,168,76,0.5));
+  line-height:1;
+}
+.stat span{
+  font-size:0.58rem;letter-spacing:0.2em;
+  text-transform:uppercase;color:var(--text-muted);
+  margin-top:0.4rem;display:block;
+}
+
+/* SERVICES */
+#services{background:rgba(5,5,5,0.9)}
+.services-grid{
+  display:grid;grid-template-columns:repeat(auto-fit,minmax(270px,1fr));
+  gap:1px;background:var(--border);
+  border:1px solid var(--border);
+  box-shadow:0 0 80px rgba(201,168,76,0.05);
+}
+.service-card{
+  background:rgba(8,8,8,0.95);padding:3.5rem 2.8rem;
+  position:relative;overflow:hidden;transition:background 0.4s;
+}
+.service-card::before{
+  content:'';position:absolute;bottom:0;left:0;right:0;height:0;
+  background:linear-gradient(to top,rgba(201,168,76,0.07),transparent);
+  transition:height 0.5s;
+}
+.service-card:hover::before{height:100%}
+.service-glow{
+  position:absolute;top:-50%;left:-50%;
+  width:200%;height:200%;
+  background:radial-gradient(circle at center,rgba(201,168,76,0.06) 0%,transparent 60%);
+  opacity:0;transition:opacity 0.5s;
+}
+.service-card:hover .service-glow{opacity:1}
+.service-num{
+  font-family:'Cormorant Garamond',serif;font-size:3.5rem;font-weight:300;
+  color:rgba(201,168,76,0.1);line-height:1;margin-bottom:1.5rem;
+  transition:color 0.4s;
+}
+.service-card:hover .service-num{color:rgba(201,168,76,0.2)}
+.service-card h3{
+  font-family:'Cormorant Garamond',serif;font-size:1.5rem;font-weight:400;
+  margin-bottom:1rem;color:var(--text);
+}
+.service-card p{font-size:0.78rem;line-height:1.95;color:var(--text-muted)}
+.service-tag{
+  display:inline-block;margin-top:2rem;font-size:0.58rem;
+  letter-spacing:0.25em;text-transform:uppercase;
+  color:var(--gold);border-bottom:1px solid rgba(201,168,76,0.3);
+  padding-bottom:3px;text-shadow:0 0 10px var(--glow);
+}
+
+/* BOOKING */
+#booking{background:rgba(8,8,8,0.9);backdrop-filter:blur(10px)}
+.booking-inner{display:grid;grid-template-columns:1fr 1fr;gap:6rem;align-items:start}
+.booking-info h2{
+  font-family:'Cormorant Garamond',serif;
+  font-size:clamp(2rem,4vw,3rem);font-weight:300;line-height:1.2;margin-bottom:1.5rem;
+}
+.booking-info h2 em{
+  font-style:italic;color:transparent;
+  background:linear-gradient(135deg,#c9a84c,#f0d980);
+  -webkit-background-clip:text;background-clip:text;
+  filter:drop-shadow(0 0 15px rgba(201,168,76,0.4));
+}
+.booking-info p{font-size:0.82rem;line-height:2.1;color:var(--text-muted);margin-bottom:2rem}
+.contact-items{display:flex;flex-direction:column;gap:1.4rem;margin-top:2rem}
+.contact-item{
+  display:flex;align-items:center;gap:1.2rem;
+  font-size:0.8rem;color:rgba(240,232,216,0.5);
+  transition:color 0.3s;
+}
+.contact-item:hover{color:var(--text)}
+.contact-item svg{color:var(--gold);flex-shrink:0;filter:drop-shadow(0 0 6px var(--glow))}
+.booking-form{display:flex;flex-direction:column;gap:1rem}
+.form-row{display:grid;grid-template-columns:1fr 1fr;gap:1rem}
+.booking-form input,.booking-form select,.booking-form textarea{
+  background:rgba(255,255,255,0.02);
+  border:1px solid var(--border);
+  color:var(--text);padding:1rem 1.3rem;
+  font-family:'Montserrat',sans-serif;font-size:0.76rem;
+  outline:none;width:100%;transition:all 0.3s;resize:none;
+}
+.booking-form input::placeholder,.booking-form textarea::placeholder{color:var(--text-muted)}
+.booking-form input:focus,.booking-form select:focus,.booking-form textarea:focus{
+  border-color:rgba(201,168,76,0.4);
+  box-shadow:0 0 25px rgba(201,168,76,0.1),inset 0 0 25px rgba(201,168,76,0.03);
+}
+.booking-form select option{background:var(--dark)}
+.booking-form textarea{min-height:130px}
+.form-submit{
+  background:linear-gradient(135deg,#c9a84c,#e8c97a);
+  color:var(--black);border:none;padding:1.2rem;
+  font-family:'Montserrat',sans-serif;font-size:0.7rem;
+  letter-spacing:0.3em;text-transform:uppercase;cursor:none;
+  transition:all 0.4s;
+  box-shadow:0 0 30px rgba(201,168,76,0.25);
+}
+.form-submit:hover{
+  background:linear-gradient(135deg,#e8c97a,#fff8e0);
+  box-shadow:0 0 60px rgba(201,168,76,0.5),0 0 100px rgba(201,168,76,0.2);
+  transform:translateY(-3px);
+}
+
+/* FOOTER */
+footer{
+  background:rgba(5,5,5,0.97);
+  border-top:1px solid var(--border);
+  padding:5rem 2rem 3rem;
+  box-shadow:0 -20px 60px rgba(201,168,76,0.03);
+}
+.footer-inner{
+  max-width:1300px;margin:0 auto;
+  display:grid;grid-template-columns:2fr 1fr 1fr 1fr;
+  gap:3rem;margin-bottom:4rem;
+}
+.footer-brand .logo{
+  font-family:'Cormorant Garamond',serif;font-size:2.2rem;
+  font-weight:300;color:var(--gold);letter-spacing:0.2em;
+  display:block;margin-bottom:1.2rem;
+  text-shadow:0 0 30px rgba(201,168,76,0.4);
+}
+.footer-brand p{font-size:0.78rem;line-height:2;color:var(--text-muted);max-width:280px}
+.footer-col h4{
+  font-size:0.58rem;letter-spacing:0.35em;text-transform:uppercase;
+  color:var(--gold);margin-bottom:1.8rem;
+  text-shadow:0 0 15px var(--glow);
+}
+.footer-col ul{list-style:none;display:flex;flex-direction:column;gap:0.8rem}
+.footer-col ul a{
+  font-size:0.78rem;color:var(--text-muted);text-decoration:none;
+  transition:all 0.3s;letter-spacing:0.05em;
+}
+.footer-col ul a:hover{color:var(--gold);text-shadow:0 0 10px var(--glow)}
+.footer-bottom{
+  max-width:1300px;margin:0 auto;
+  padding-top:2rem;border-top:1px solid var(--border);
+  display:flex;justify-content:space-between;align-items:center;
+  flex-wrap:wrap;gap:1rem;
+}
+.footer-bottom p{font-size:0.68rem;color:var(--text-muted);letter-spacing:0.1em}
+.social-links{display:flex;gap:0.8rem}
+.social-links a{
+  width:38px;height:38px;border:1px solid var(--border);
+  display:flex;align-items:center;justify-content:center;
+  color:var(--text-muted);transition:all 0.3s;text-decoration:none;
+}
+.social-links a:hover{
+  border-color:var(--gold);color:var(--gold);
+  box-shadow:0 0 20px rgba(201,168,76,0.2);
+}
+
+/* LIGHTBOX */
+.lightbox{
+  position:fixed;inset:0;z-index:10000;
+  background:rgba(5,5,5,0.97);
+  display:none;align-items:center;justify-content:center;
+  padding:2rem;backdrop-filter:blur(20px);
+}
+.lightbox.active{display:flex}
+.lightbox img{
+  max-width:88vw;max-height:82vh;object-fit:contain;
+  border:1px solid var(--border);
+  box-shadow:0 0 60px rgba(201,168,76,0.1),0 0 120px rgba(201,168,76,0.05);
+}
+.lightbox-close{
+  position:absolute;top:2rem;right:2rem;
+  background:none;border:1px solid var(--border);
+  color:var(--text);width:48px;height:48px;cursor:none;
+  font-size:1.1rem;transition:all 0.3s;
+  display:flex;align-items:center;justify-content:center;
+}
+.lightbox-close:hover{
+  border-color:var(--gold);color:var(--gold);
+  box-shadow:0 0 20px rgba(201,168,76,0.2);
+}
+.lightbox-info{
+  position:absolute;bottom:2.5rem;left:50%;transform:translateX(-50%);
+  text-align:center;
+}
+.lightbox-info h3{
+  font-family:'Cormorant Garamond',serif;font-size:1.6rem;
+  font-weight:300;color:var(--text);
+}
+.lightbox-info span{font-size:0.6rem;letter-spacing:0.3em;text-transform:uppercase;color:var(--gold)}
+
+/* TOAST */
+.toast{
+  position:fixed;bottom:2.5rem;right:2.5rem;
+  background:rgba(14,14,14,0.95);border:1px solid var(--gold-dim);
+  color:var(--text);padding:1.1rem 2rem;font-size:0.74rem;
+  letter-spacing:0.1em;z-index:20000;
+  transform:translateY(100px);opacity:0;
+  transition:all 0.4s;backdrop-filter:blur(20px);
+  box-shadow:0 0 30px rgba(201,168,76,0.15);
+}
+.toast.show{transform:translateY(0);opacity:1}
+
+/* MOBILE */
+.mobile-menu{
+  position:fixed;inset:0;z-index:999;
+  background:rgba(5,5,5,0.98);backdrop-filter:blur(30px);
+  display:flex;flex-direction:column;align-items:center;
+  justify-content:center;gap:3rem;
+  transform:translateX(100%);transition:transform 0.5s ease;
+}
+.mobile-menu.open{transform:translateX(0)}
+.mobile-menu a{
+  font-family:'Cormorant Garamond',serif;font-size:3rem;
+  font-weight:300;color:var(--text);text-decoration:none;
+  letter-spacing:0.1em;transition:all 0.3s;
+}
+.mobile-menu a:hover{
+  color:var(--gold);
+  text-shadow:0 0 40px rgba(201,168,76,0.5);
+}
+
+/* REVEAL ANIMATION */
+.reveal{
+  opacity:0;transform:translateY(40px);
+  transition:opacity 0.9s ease,transform 0.9s ease;
+}
+.reveal.visible{opacity:1;transform:translateY(0)}
+
+@media(max-width:900px){
+  nav{padding:1.2rem 1.5rem}
+  .nav-links,.nav-cta{display:none}
+  .hamburger{display:flex}
+  .about-inner,.booking-inner{grid-template-columns:1fr;gap:3rem}
+  .about-visual{display:none}
+  .form-row{grid-template-columns:1fr}
+  .footer-inner{grid-template-columns:1fr 1fr}
+}
+@media(max-width:600px){
+  section{padding:5rem 1.2rem}
+  .gallery-grid{grid-template-columns:repeat(2,1fr)}
+  .footer-inner{grid-template-columns:1fr}
+  .footer-bottom{flex-direction:column;text-align:center}
+  .hero{padding:6rem 1.5rem 4rem}
+  .upload-box{padding:3rem 1.5rem}
+  .about-stats{gap:1.5rem;flex-wrap:wrap}
+  #cursor,#cursor-ring{display:none}
+  body{cursor:default}
+  *{cursor:default!important}
+}
+</style>
+</head>
+<body>
+
+<!-- CURSOR -->
+<div id="cursor"></div>
+<div id="cursor-ring"></div>
+
+<!-- 3D CANVAS -->
+<canvas id="interactive-canvas"></canvas>
+
+<!-- MOBILE MENU -->
+<div class="mobile-menu" id="mobileMenu">
+  <a href="#gallery" onclick="closeMobile()">Gallery</a>
+  <a href="#about" onclick="closeMobile()">About</a>
+  <a href="#services" onclick="closeMobile()">Services</a>
+  <a href="#booking" onclick="closeMobile()">Book Now</a>
+</div>
+
+<div class="page-content">
+
+<!-- NAV -->
+<nav id="navbar">
+  <a href="#" class="nav-logo">X</a>
+  <ul class="nav-links">
+    <li><a href="#gallery">Gallery</a></li>
+    <li><a href="#about">About</a></li>
+    <li><a href="#services">Services</a></li>
+    <li><a href="#booking">Booking</a></li>
+  </ul>
+  <a href="#booking" class="nav-cta">Book Now</a>
+  <div class="hamburger" id="hamburger">
+    <span></span><span></span><span></span>
+  </div>
+</nav>
+
+<!-- HERO -->
+<section class="hero" id="home">
+  <p class="hero-eyebrow">Fine Tattoo Artistry · Est. 2015</p>
+  <h1 class="hero-title">X</h1>
+  <p class="hero-sub">Where skin becomes canvas</p>
+  <p class="hero-desc">Bespoke tattoo art crafted for those who demand nothing less than extraordinary. Each piece — a permanent testament to beauty.</p>
+  <div class="hero-buttons">
+    <a href="#gallery" class="btn-primary">View Portfolio</a>
+    <a href="#booking" class="btn-secondary">Book a Session</a>
+  </div>
+  <div class="scroll-indicator">
+    <span>Discover</span>
+    <div class="scroll-line"></div>
+  </div>
+</section>
+
+<div class="section-glow-divider"></div>
+
+<!-- GALLERY -->
+<section id="gallery">
+  <div class="container">
+    <div class="section-header reveal">
+      <span class="section-tag">Portfolio</span>
+      <h2 class="section-title">The <em>Art</em> of X</h2>
+    </div>
+    <div class="gallery-controls reveal">
+      <button class="filter-btn active" data-filter="all">All Work</button>
+      <button class="filter-btn" data-filter="blackwork">Blackwork</button>
+      <button class="filter-btn" data-filter="fineline">Fine Line</button>
+      <button class="filter-btn" data-filter="realism">Realism</button>
+      <button class="filter-btn" data-filter="geometric">Geometric</button>
+    </div>
+    <div class="gallery-grid" id="galleryGrid">
+      <div class="gallery-item reveal" data-category="blackwork" onclick="openLightbox(this)">
+        <img src="https://images.unsplash.com/photo-1611501275019-9b5cda994e8d?w=600&q=80" alt="Blackwork" loading="lazy">
+        <div class="gallery-overlay"><h3>Serpent Rise</h3><span>Blackwork</span></div>
+      </div>
+      <div class="gallery-item reveal" data-category="fineline" onclick="openLightbox(this)">
+        <img src="https://images.unsplash.com/photo-1590246814883-57c511e7c6b5?w=600&q=80" alt="Fine Line" loading="lazy">
+        <div class="gallery-overlay"><h3>Botanical Grace</h3><span>Fine Line</span></div>
+      </div>
+      <div class="gallery-item reveal" data-category="realism" onclick="openLightbox(this)">
+        <img src="https://images.unsplash.com/photo-1569017388730-020b5f80a004?w=600&q=80" alt="Realism" loading="lazy">
+        <div class="gallery-overlay"><h3>Shadow & Light</h3><span>Realism</span></div>
+      </div>
+      <div class="gallery-item reveal" data-category="geometric" onclick="openLightbox(this)">
+        <img src="https://images.unsplash.com/photo-1595923533867-9a7a8f6b2a3a?w=600&q=80" alt="Geometric" loading="lazy">
+        <div class="gallery-overlay"><h3>Sacred Geometry</h3><span>Geometric</span></div>
+      </div>
+      <div class="gallery-item reveal" data-category="blackwork" onclick="openLightbox(this)">
+        <img src="https://images.unsplash.com/photo-1580983218765-f663bec07b37?w=600&q=80" alt="Tattoo" loading="lazy">
+        <div class="gallery-overlay"><h3>Dark Bloom</h3><span>Blackwork</span></div>
+      </div>
+      <div class="gallery-item reveal" data-category="fineline" onclick="openLightbox(this)">
+        <img src="https://images.unsplash.com/photo-1621607512022-6aecc4fed814?w=600&q=80" alt="Fine Line" loading="lazy">
+        <div class="gallery-overlay"><h3>Ethereal Lines</h3><span>Fine Line</span></div>
+      </div>
+      <div class="gallery-placeholder reveal" id="uploadPlaceholder" onclick="document.getElementById('file-input').click()">
+        <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="16"/><line x1="8" y1="12" x2="16" y2="12"/></svg>
+        <p>Add Artwork</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<div class="section-glow-divider"></div>
+
+<!-- UPLOAD -->
+<section id="upload">
+  <div class="container">
+    <div class="section-header reveal">
+      <span class="section-tag">Studio</span>
+      <h2 class="section-title">Upload <em>Artwork</em></h2>
+    </div>
+    <div class="upload-box reveal">
+      <div class="upload-icon">
+        <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+      </div>
+      <h3 class="upload-title">Share Your Art</h3>
+      <p class="upload-sub">Upload your tattoo artwork to be showcased in our gallery.<br>High resolution images preferred — JPG, PNG, WEBP accepted.</p>
+      <button class="upload-btn" onclick="document.getElementById('file-input').click()">Choose Image</button>
+      <input type="file" id="file-input" accept="image/*" onchange="handleFileSelect(event)">
+      <div class="upload-preview-area" id="previewArea">
+        <img id="previewImg" src="" alt="Preview">
+      </div>
+      <div class="upload-meta">
+        <input type="text" id="artTitle" placeholder="Artwork title (e.g. Midnight Rose)">
+        <select id="artCategory">
+          <option value="" disabled selected>Style / Category</option>
+          <option value="blackwork">Blackwork</option>
+          <option value="fineline">Fine Line</option>
+          <option value="realism">Realism</option>
+          <option value="geometric">Geometric</option>
+          <option value="other">Other</option>
+        </select>
+      </div>
+      <button class="upload-submit" onclick="addToGallery()">Add to Gallery</button>
+    </div>
+  </div>
+</section>
+
+<div class="section-glow-divider"></div>
+
+<!-- ABOUT -->
+<section id="about">
+  <div class="container">
+    <div class="about-inner">
+      <div class="about-visual reveal">
+        <div class="about-img-wrap">
+          <img src="https://images.unsplash.com/photo-1598970434795-0c54fe7c0648?w=700&q=80" alt="Artist">
+        </div>
+        <div class="about-accent"></div>
+        <div class="about-years"><strong>10+</strong><span>Years of<br>Mastery</span></div>
+      </div>
+      <div class="about-text reveal">
+        <span class="section-tag">The Artist</span>
+        <h2>Art that lives on<br><em>skin forever</em></h2>
+        <p>At Studio X, every tattoo begins as a conversation. We take time to understand your vision, your story — then translate it into art that will accompany you for a lifetime.</p>
+        <p>Our approach blends classical technique with contemporary aesthetics. The result is work that is timeless, precise, and unmistakably personal.</p>
+        <div class="about-stats">
+          <div class="stat"><strong>800+</strong><span>Pieces Created</span></div>
+          <div class="stat"><strong>100%</strong><span>Custom Work</span></div>
+          <div class="stat"><strong>4.9★</strong><span>Client Rating</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<div class="section-glow-divider"></div>
+
+<!-- SERVICES -->
+<section id="services">
+  <div class="container">
+    <div class="section-header reveal">
+      <span class="section-tag">What We Offer</span>
+      <h2 class="section-title">Our <em>Specialties</em></h2>
+    </div>
+    <div class="services-grid reveal">
+      <div class="service-card"><div class="service-glow"></div><div class="service-num">01</div><h3>Blackwork & Dotwork</h3><p>Bold, striking designs using pure black ink. Timeless graphic patterns to intricate dot-work mandalas.</p><span class="service-tag">From $200</span></div>
+      <div class="service-card"><div class="service-glow"></div><div class="service-num">02</div><h3>Fine Line & Minimalist</h3><p>Delicate, precise linework for those who prefer understated elegance. Portraits, botanicals, subtle compositions.</p><span class="service-tag">From $150</span></div>
+      <div class="service-card"><div class="service-glow"></div><div class="service-num">03</div><h3>Realism & Portraiture</h3><p>Photographic realism rendered in ink. Faces, animals, and textures brought to life with unmatched technical skill.</p><span class="service-tag">From $350</span></div>
+      <div class="service-card"><div class="service-glow"></div><div class="service-num">04</div><h3>Custom Concept Design</h3><p>Fully collaborative pieces built from scratch. From concept sketching through to final application.</p><span class="service-tag">From $300</span></div>
+    </div>
+  </div>
+</section>
+
+<div class="section-glow-divider"></div>
+
+<!-- BOOKING -->
+<section id="booking">
+  <div class="container">
+    <div class="booking-inner">
+      <div class="booking-info reveal">
+        <span class="section-tag">Appointments</span>
+        <h2>Begin Your <em>Journey</em></h2>
+        <p>Bookings are taken by appointment only. Fill in the form and we'll be in touch within 24 hours to discuss your vision and schedule a consultation.</p>
+        <div class="contact-items">
+          <div class="contact-item">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
+            12 Ink Lane, New York, NY
+          </div>
+          <div class="contact-item">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.2"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/></svg>
+            hello@studiox.art
+          </div>
+          <div class="contact-item">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+            Tue – Sat: 11am – 7pm
+          </div>
+        </div>
+      </div>
+      <form class="booking-form reveal" onsubmit="handleBooking(event)">
+        <div class="form-row">
+          <input type="text" placeholder="First Name" required>
+          <input type="text" placeholder="Last Name" required>
+        </div>
+        <input type="email" placeholder="Email Address" required>
+        <input type="tel" placeholder="Phone Number">
+        <select required>
+          <option value="" disabled selected>Service / Style</option>
+          <option>Blackwork & Dotwork</option>
+          <option>Fine Line & Minimalist</option>
+          <option>Realism & Portraiture</option>
+          <option>Custom Concept Design</option>
+        </select>
+        <select>
+          <option value="" disabled selected>Placement Area</option>
+          <option>Arm / Forearm</option>
+          <option>Back</option>
+          <option>Chest</option>
+          <option>Leg / Calf</option>
+          <option>Neck / Behind Ear</option>
+          <option>Other</option>
+        </select>
+        <textarea placeholder="Describe your vision — reference images welcome at your consultation..."></textarea>
+        <button type="submit" class="form-submit">Request Appointment</button>
+      </form>
+    </div>
+  </div>
+</section>
+
+<!-- FOOTER -->
+<footer>
+  <div class="footer-inner">
+    <div class="footer-brand">
+      <span class="logo">X</span>
+      <p>Fine tattoo artistry for those who seek permanence in beauty. Every mark intentional. Every piece, a masterwork.</p>
+    </div>
+    <div class="footer-col">
+      <h4>Navigation</h4>
+      <ul>
+        <li><a href="#home">Home</a></li>
+        <li><a href="#gallery">Gallery</a></li>
+        <li><a href="#about">About</a></li>
+        <li><a href="#services">Services</a></li>
+        <li><a href="#booking">Booking</a></li>
+      </ul>
+    </div>
+    <div class="footer-col">
+      <h4>Styles</h4>
+      <ul>
+        <li><a href="#gallery">Blackwork</a></li>
+        <li><a href="#gallery">Fine Line</a></li>
+        <li><a href="#gallery">Realism</a></li>
+        <li><a href="#gallery">Geometric</a></li>
+        <li><a href="#gallery">Custom</a></li>
+      </ul>
+    </div>
+    <div class="footer-col">
+      <h4>Hours</h4>
+      <ul>
+        <li><a href="#">Tue – Fri: 11–7pm</a></li>
+        <li><a href="#">Sat: 10am – 6pm</a></li>
+        <li><a href="#">Sun – Mon: Closed</a></li>
+        <li><a href="#booking">Book Consult</a></li>
+      </ul>
+    </div>
+  </div>
+  <div class="footer-bottom">
+    <p>© 2025 Studio X Tattoo Art — All Rights Reserved</p>
+    <div class="social-links">
+      <a href="#" title="Instagram">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="2" y="2" width="20" height="20" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r="0.5" fill="currentColor"/></svg>
+      </a>
+      <a href="#" title="TikTok">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M9 12a4 4 0 1 0 4 4V4a5 5 0 0 0 5 5"/></svg>
+      </a>
+    </div>
+  </div>
+</footer>
+
+</div><!-- end page-content -->
+
+<!-- LIGHTBOX -->
+<div class="lightbox" id="lightbox" onclick="closeLightbox(event)">
+  <button class="lightbox-close" onclick="closeLightbox()">✕</button>
+  <img id="lightboxImg" src="" alt="">
+  <div class="lightbox-info">
+    <h3 id="lightboxTitle"></h3>
+    <span id="lightboxCat"></span>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+// ═══════════════════════════════════════════════
+// THREE.JS INTERACTIVE 3D BACKGROUND
+// ═══════════════════════════════════════════════
+const canvas = document.getElementById('interactive-canvas');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.setClearColor(0x000000, 0);
+
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
+camera.position.z = 5;
+
+// Mouse tracking
+const mouse = { x: 0, y: 0, px: 0, py: 0 };
+document.addEventListener('mousemove', e => {
+  mouse.x = (e.clientX / window.innerWidth - 0.5) * 2;
+  mouse.y = -(e.clientY / window.innerHeight - 0.5) * 2;
+});
+
+// ─── PARTICLE FIELD ───
+const PARTICLE_COUNT = 3000;
+const positions = new Float32Array(PARTICLE_COUNT * 3);
+const colors = new Float32Array(PARTICLE_COUNT * 3);
+const sizes = new Float32Array(PARTICLE_COUNT);
+const velocities = new Float32Array(PARTICLE_COUNT * 3);
+const phases = new Float32Array(PARTICLE_COUNT);
+
+const goldColor = new THREE.Color('#c9a84c');
+const goldLight = new THREE.Color('#f0d980');
+const dimColor = new THREE.Color('#3a2e10');
+
+for (let i = 0; i < PARTICLE_COUNT; i++) {
+  const i3 = i * 3;
+  positions[i3]     = (Math.random() - 0.5) * 20;
+  positions[i3 + 1] = (Math.random() - 0.5) * 20;
+  positions[i3 + 2] = (Math.random() - 0.5) * 12;
+  velocities[i3]     = (Math.random() - 0.5) * 0.002;
+  velocities[i3 + 1] = (Math.random() - 0.5) * 0.002;
+  velocities[i3 + 2] = (Math.random() - 0.5) * 0.001;
+  phases[i] = Math.random() * Math.PI * 2;
+  sizes[i] = Math.random() * 2.5 + 0.5;
+  const t = Math.random();
+  const c = t > 0.85 ? goldLight : t > 0.5 ? goldColor : dimColor;
+  colors[i3] = c.r; colors[i3+1] = c.g; colors[i3+2] = c.b;
+}
+
+const pGeo = new THREE.BufferGeometry();
+pGeo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+pGeo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+pGeo.setAttribute('size', new THREE.BufferAttribute(sizes, 1));
+
+const pMat = new THREE.PointsMaterial({
+  size: 0.04,
+  vertexColors: true,
+  transparent: true,
+  opacity: 0.75,
+  blending: THREE.AdditiveBlending,
+  depthWrite: false,
+  sizeAttenuation: true,
+});
+
+const particles = new THREE.Points(pGeo, pMat);
+scene.add(particles);
+
+// ─── FLOATING GEOMETRIC LINES (wireframe octahedra) ───
+const geoShapes = [];
+const shapeCount = 8;
+for (let i = 0; i < shapeCount; i++) {
+  const geo = i % 2 === 0
+    ? new THREE.OctahedronGeometry(0.3 + Math.random() * 0.4, 0)
+    : new THREE.TetrahedronGeometry(0.25 + Math.random() * 0.35, 0);
+  const mat = new THREE.MeshBasicMaterial({
+    color: 0xc9a84c,
+    wireframe: true,
+    transparent: true,
+    opacity: 0.08 + Math.random() * 0.12,
+  });
+  const mesh = new THREE.Mesh(geo, mat);
+  mesh.position.set(
+    (Math.random() - 0.5) * 12,
+    (Math.random() - 0.5) * 8,
+    (Math.random() - 0.5) * 4 - 2
+  );
+  mesh.userData = {
+    rotSpeed: { x: (Math.random()-0.5)*0.006, y: (Math.random()-0.5)*0.008 },
+    floatPhase: Math.random() * Math.PI * 2,
+    floatSpeed: 0.3 + Math.random() * 0.4,
+    floatAmp: 0.1 + Math.random() * 0.2,
+    baseY: mesh.position.y,
+  };
+  scene.add(mesh);
+  geoShapes.push(mesh);
+}
+
+// ─── GLOWING RING ───
+const ringGeo = new THREE.TorusGeometry(2.2, 0.008, 8, 120);
+const ringMat = new THREE.MeshBasicMaterial({
+  color: 0xc9a84c, transparent: true, opacity: 0.15,
+});
+const ring = new THREE.Mesh(ringGeo, ringMat);
+ring.position.z = -2;
+scene.add(ring);
+
+const ring2Geo = new THREE.TorusGeometry(3.5, 0.004, 8, 120);
+const ring2Mat = new THREE.MeshBasicMaterial({
+  color: 0xe8c97a, transparent: true, opacity: 0.07,
+});
+const ring2 = new THREE.Mesh(ring2Geo, ring2Mat);
+ring2.position.z = -3;
+scene.add(ring2);
+
+// ─── CONNECTING LINES between nearby particles ───
+// (done with line segments for glow effect)
+const linePositions = [];
+const lineCount = 200;
+for (let i = 0; i < lineCount; i++) {
+  const x = (Math.random()-0.5)*14;
+  const y = (Math.random()-0.5)*10;
+  const z = (Math.random()-0.5)*6;
+  linePositions.push(x, y, z, x+(Math.random()-0.5)*1.5, y+(Math.random()-0.5)*1.5, z+(Math.random()-0.5)*0.5);
+}
+const lGeo = new THREE.BufferGeometry();
+lGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(linePositions), 3));
+const lMat = new THREE.LineBasicMaterial({
+  color: 0xc9a84c, transparent: true, opacity: 0.06,
+  blending: THREE.AdditiveBlending,
+});
+const lineGrid = new THREE.LineSegments(lGeo, lMat);
+scene.add(lineGrid);
+
+// ─── SCROLL DEPTH ───
+let scrollY = 0;
+window.addEventListener('scroll', () => { scrollY = window.scrollY; });
+
+// ─── ANIMATION LOOP ───
+let t = 0;
+function animate() {
+  requestAnimationFrame(animate);
+  t += 0.008;
+
+  // Smooth mouse
+  mouse.px += (mouse.x - mouse.px) * 0.05;
+  mouse.py += (mouse.y - mouse.py) * 0.05;
+
+  // Particles drift + mouse repel
+  const pos = pGeo.attributes.position.array;
+  for (let i = 0; i < PARTICLE_COUNT; i++) {
+    const i3 = i * 3;
+    pos[i3]     += velocities[i3] + Math.sin(t * 0.3 + phases[i]) * 0.0005;
+    pos[i3 + 1] += velocities[i3+1] + Math.cos(t * 0.2 + phases[i]) * 0.0005;
+    pos[i3 + 2] += velocities[i3+2];
+    // wrap
+    if (pos[i3] > 10) pos[i3] = -10;
+    if (pos[i3] < -10) pos[i3] = 10;
+    if (pos[i3+1] > 10) pos[i3+1] = -10;
+    if (pos[i3+1] < -10) pos[i3+1] = 10;
+    if (pos[i3+2] > 6) pos[i3+2] = -6;
+    if (pos[i3+2] < -6) pos[i3+2] = 6;
+  }
+  pGeo.attributes.position.needsUpdate = true;
+
+  // Particle system follows mouse subtly
+  particles.rotation.y = mouse.px * 0.08;
+  particles.rotation.x = mouse.py * 0.06;
+
+  // Floating shapes
+  geoShapes.forEach(s => {
+    s.rotation.x += s.userData.rotSpeed.x;
+    s.rotation.y += s.userData.rotSpeed.y;
+    s.position.y = s.userData.baseY + Math.sin(t * s.userData.floatSpeed + s.userData.floatPhase) * s.userData.floatAmp;
+    s.position.x += mouse.px * 0.002;
+  });
+
+  // Rings
+  ring.rotation.z = t * 0.15;
+  ring.rotation.x = mouse.py * 0.1;
+  ring.rotation.y = mouse.px * 0.1;
+  ring2.rotation.z = -t * 0.08;
+  ring2.rotation.x = -mouse.py * 0.05;
+
+  // Camera parallax
+  camera.position.x += (mouse.px * 0.4 - camera.position.x) * 0.03;
+  camera.position.y += (mouse.py * 0.3 - camera.position.y) * 0.03;
+  camera.position.z = 5 - scrollY * 0.003;
+
+  // Line grid drift
+  lineGrid.rotation.y = t * 0.02 + mouse.px * 0.04;
+  lineGrid.rotation.x = t * 0.015 + mouse.py * 0.03;
+
+  renderer.render(scene, camera);
+}
+animate();
+
+// Resize
+window.addEventListener('resize', () => {
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+});
+
+// ═══════════════════════════════════════════════
+// CUSTOM CURSOR
+// ═══════════════════════════════════════════════
+const cur = document.getElementById('cursor');
+const curRing = document.getElementById('cursor-ring');
+let cx = 0, cy = 0, rx = 0, ry = 0;
+
+document.addEventListener('mousemove', e => { cx = e.clientX; cy = e.clientY; });
+
+function animateCursor() {
+  rx += (cx - rx) * 0.14;
+  ry += (cy - ry) * 0.14;
+  cur.style.left = cx + 'px';
+  cur.style.top = cy + 'px';
+  curRing.style.left = rx + 'px';
+  curRing.style.top = ry + 'px';
+  requestAnimationFrame(animateCursor);
+}
+animateCursor();
+
+document.querySelectorAll('a, button, .gallery-item, .gallery-placeholder').forEach(el => {
+  el.addEventListener('mouseenter', () => {
+    cur.style.width = '20px'; cur.style.height = '20px';
+    curRing.style.width = '60px'; curRing.style.height = '60px';
+    curRing.style.borderColor = 'rgba(201,168,76,0.8)';
+  });
+  el.addEventListener('mouseleave', () => {
+    cur.style.width = '12px'; cur.style.height = '12px';
+    curRing.style.width = '40px'; curRing.style.height = '40px';
+    curRing.style.borderColor = 'rgba(201,168,76,0.5)';
+  });
+});
+
+// ═══════════════════════════════════════════════
+// NAV SCROLL
+// ═══════════════════════════════════════════════
+window.addEventListener('scroll', () => {
+  document.getElementById('navbar').classList.toggle('scrolled', window.scrollY > 60);
+});
+
+// ═══════════════════════════════════════════════
+// HAMBURGER
+// ═══════════════════════════════════════════════
+document.getElementById('hamburger').addEventListener('click', () => {
+  document.getElementById('mobileMenu').classList.toggle('open');
+});
+function closeMobile() { document.getElementById('mobileMenu').classList.remove('open'); }
+
+// ═══════════════════════════════════════════════
+// SCROLL REVEAL
+// ═══════════════════════════════════════════════
+const revealObs = new IntersectionObserver(entries => {
+  entries.forEach(e => { if (e.isIntersecting) e.target.classList.add('visible'); });
+}, { threshold: 0.08 });
+document.querySelectorAll('.reveal').forEach(el => revealObs.observe(el));
+
+// ═══════════════════════════════════════════════
+// GALLERY FILTER
+// ═══════════════════════════════════════════════
+document.querySelectorAll('.filter-btn').forEach(btn => {
+  btn.addEventListener('click', function() {
+    document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+    this.classList.add('active');
+    const filter = this.dataset.filter;
+    document.querySelectorAll('#galleryGrid .gallery-item').forEach(item => {
+      const show = filter === 'all' || item.dataset.category === filter;
+      item.style.display = show ? '' : 'none';
+    });
+  });
+});
+
+// ═══════════════════════════════════════════════
+// 3D TILT ON GALLERY ITEMS
+// ═══════════════════════════════════════════════
+document.querySelectorAll('.gallery-item').forEach(el => {
+  el.addEventListener('mousemove', e => {
+    const r = el.getBoundingClientRect();
+    const x = (e.clientX - r.left) / r.width - 0.5;
+    const y = (e.clientY - r.top) / r.height - 0.5;
+    el.style.transform = `perspective(600px) rotateY(${x * 10}deg) rotateX(${-y * 10}deg) scale(1.03)`;
+  });
+  el.addEventListener('mouseleave', () => {
+    el.style.transform = '';
+  });
+});
+
+// ═══════════════════════════════════════════════
+// LIGHTBOX
+// ═══════════════════════════════════════════════
+function openLightbox(el) {
+  const img = el.querySelector('img');
+  document.getElementById('lightboxImg').src = img.src;
+  document.getElementById('lightboxTitle').textContent = el.querySelector('h3')?.textContent || '';
+  document.getElementById('lightboxCat').textContent = el.querySelector('span')?.textContent || '';
+  document.getElementById('lightbox').classList.add('active');
+  document.body.style.overflow = 'hidden';
+}
+function closeLightbox(e) {
+  if (!e || e.target !== document.getElementById('lightboxImg')) {
+    document.getElementById('lightbox').classList.remove('active');
+    document.body.style.overflow = '';
+  }
+}
+
+// ═══════════════════════════════════════════════
+// FILE UPLOAD
+// ═══════════════════════════════════════════════
+let selectedFile = null;
+function handleFileSelect(e) {
+  selectedFile = e.target.files[0];
+  if (!selectedFile) return;
+  const reader = new FileReader();
+  reader.onload = ev => {
+    document.getElementById('previewImg').src = ev.target.result;
+    document.getElementById('previewArea').style.display = 'block';
+  };
+  reader.readAsDataURL(selectedFile);
+}
+
+function addToGallery() {
+  const title = document.getElementById('artTitle').value.trim() || 'Untitled';
+  const category = document.getElementById('artCategory').value || 'other';
+  const src = document.getElementById('previewImg').src;
+  if (!src || !src.startsWith('data:')) { showToast('Please choose an image first.'); return; }
+
+  const grid = document.getElementById('galleryGrid');
+  const placeholder = document.getElementById('uploadPlaceholder');
+  const item = document.createElement('div');
+  item.className = 'gallery-item reveal visible';
+  item.dataset.category = category;
+  item.setAttribute('onclick', 'openLightbox(this)');
+  item.innerHTML = `
+    <img src="${src}" alt="${title}" loading="lazy">
+    <div class="gallery-overlay">
+      <h3>${title}</h3>
+      <span>${category.charAt(0).toUpperCase()+category.slice(1)}</span>
+    </div>`;
+
+  // Add 3D tilt
+  item.addEventListener('mousemove', e => {
+    const r = item.getBoundingClientRect();
+    const x = (e.clientX - r.left) / r.width - 0.5;
+    const y = (e.clientY - r.top) / r.height - 0.5;
+    item.style.transform = `perspective(600px) rotateY(${x*10}deg) rotateX(${-y*10}deg) scale(1.03)`;
+  });
+  item.addEventListener('mouseleave', () => { item.style.transform = ''; });
+
+  grid.insertBefore(item, placeholder);
+  document.getElementById('artTitle').value = '';
+  document.getElementById('artCategory').value = '';
+  document.getElementById('previewArea').style.display = 'none';
+  document.getElementById('previewImg').src = '';
+  document.getElementById('file-input').value = '';
+  selectedFile = null;
+
+  showToast('Artwork added to gallery ✦');
+  setTimeout(() => window.scrollTo({ top: document.getElementById('gallery').offsetTop - 80, behavior: 'smooth' }), 400);
+}
+
+// ═══════════════════════════════════════════════
+// BOOKING
+// ═══════════════════════════════════════════════
+function handleBooking(e) {
+  e.preventDefault();
+  showToast('Request sent — we\'ll be in touch soon ✦');
+  e.target.reset();
+}
+
+// ═══════════════════════════════════════════════
+// TOAST
+// ═══════════════════════════════════════════════
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 3500);
+}
+</script>
+</body>
+</html>
